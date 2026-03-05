@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Executa ou Não Executa - Modo Competição</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .floating-case {
+            animation: float 3s ease-in-out infinite;
+        }
+        .case-card {
+            transition: all 0.2s ease;
+        }
+        .case-card:hover:not(.disabled) {
+            transform: scale(1.05);
+            z-index: 10;
+        }
+        .modal-enter {
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen font-sans selection:bg-amber-500/30">
+
+    <!-- Tela de Setup -->
+    <div id="setup-screen" class="fixed inset-0 z-50 bg-slate-900 flex items-center justify-center p-4">
+        <div class="bg-slate-800 p-8 rounded-3xl border-2 border-amber-500 max-w-lg w-full shadow-2xl">
+            <h1 class="text-4xl font-black text-amber-500 mb-6 text-center italic uppercase tracking-tighter">
+                Novo Jogo: Competição
+            </h1>
+            
+            <div class="mb-6">
+                <label class="block text-slate-400 text-sm font-bold mb-2 uppercase">Número de Equipes:</label>
+                <div class="grid grid-cols-3 gap-4">
+                    <button onclick="setTeamCount(2)" id="btn-2-teams" class="py-2 bg-slate-700 rounded-lg font-bold border-2 border-transparent hover:bg-slate-600 transition-all">2</button>
+                    <button onclick="setTeamCount(3)" id="btn-3-teams" class="py-2 bg-slate-700 rounded-lg font-bold border-2 border-transparent hover:bg-slate-600 transition-all">3</button>
+                    <button onclick="setTeamCount(4)" id="btn-4-teams" class="py-2 bg-slate-700 rounded-lg font-bold border-2 border-transparent hover:bg-slate-600 transition-all">4</button>
+                </div>
+            </div>
+
+            <div id="team-names-container" class="space-y-4 mb-8">
+                <!-- Inputs de nomes gerados via JS -->
+            </div>
+
+            <button onclick="startGame()" class="w-full py-4 bg-amber-500 hover:bg-amber-400 text-slate-900 font-black rounded-xl uppercase tracking-widest transition-all shadow-lg">
+                Iniciar Competição
+            </button>
+        </div>
+    </div>
+
+    <div id="game-container" class="max-w-7xl mx-auto p-4 md:p-8 hidden">
+        <!-- Header Dinâmico -->
+        <header class="py-6 border-b border-slate-700 mb-8 sticky top-0 bg-slate-900/95 backdrop-blur z-40">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+                <div class="text-center md:text-left">
+                    <h1 class="text-2xl md:text-4xl font-black text-amber-500 tracking-tighter uppercase italic">
+                        Executa ou Não Executa?
+                    </h1>
+                    <p class="text-slate-400 text-xs uppercase tracking-widest mt-1">Desafio de Execução Civil - 100 Maletas</p>
+                </div>
+
+                <!-- Turno Atual -->
+                <div class="bg-slate-800 p-4 rounded-2xl border-2 border-amber-500/50 flex flex-col items-center min-w-[200px]">
+                    <span class="text-slate-400 text-[10px] font-bold uppercase mb-1">Vez da Equipe:</span>
+                    <span id="current-turn-name" class="text-xl font-black text-white uppercase italic tracking-tighter">---</span>
+                </div>
+            </div>
+            
+            <!-- Placar de Equipes -->
+            <div id="scoreboard" class="mt-6 flex flex-wrap justify-center gap-4">
+                <!-- Gerado via JS -->
+            </div>
+        </header>
+
+        <!-- Briefcase Grid -->
+        <div id="grid-container" class="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10 gap-3 mb-20">
+            <!-- Gerado via JS -->
+        </div>
+    </div>
+
+    <!-- Question Modal -->
+    <div id="modal" class="fixed inset-0 bg-black/90 hidden items-center justify-center p-4 z-50 backdrop-blur-sm">
+        <div class="bg-slate-800 max-w-2xl w-full rounded-2xl p-6 md:p-10 border-2 border-slate-600 modal-enter shadow-2xl">
+            <div id="modal-header" class="flex justify-between items-center mb-6">
+                <div class="flex items-center gap-3">
+                    <div class="bg-amber-500 text-slate-900 px-3 py-1 rounded-lg font-black italic">
+                        #<span id="case-number">0</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-white uppercase tracking-tight">Análise da Equipe: <span id="modal-team-name" class="text-amber-500 italic"></span></h2>
+                </div>
+                <div id="status-badge" class="hidden px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest"></div>
+            </div>
+
+            <div class="mb-10 min-h-[120px] flex items-center justify-center">
+                <p id="scenario-text" class="text-xl md:text-2xl font-medium leading-relaxed text-center text-slate-100">
+                    <!-- Scenario text -->
+                </p>
+            </div>
+
+            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <button onclick="handleAnswer(true)" class="group relative overflow-hidden bg-green-600 hover:bg-green-500 p-5 rounded-xl font-black text-xl transition-all shadow-lg active:scale-95">
+                    <span class="relative z-10 uppercase italic">EXECUTA</span>
+                    <div class="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform"></div>
+                </button>
+                <button onclick="handleAnswer(false)" class="group relative overflow-hidden bg-red-600 hover:bg-red-700 p-5 rounded-xl font-black text-xl transition-all shadow-lg active:scale-95">
+                    <span class="relative z-10 uppercase italic">NÃO EXECUTA</span>
+                    <div class="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform"></div>
+                </button>
+            </div>
+
+            <div id="justification-container" class="hidden mt-8">
+                <div class="p-6 rounded-xl bg-slate-900 border-l-4 border-amber-500 shadow-inner">
+                    <h3 class="text-amber-500 font-bold mb-3 uppercase text-xs tracking-widest flex items-center gap-2">
+                        <i class="fas fa-gavel"></i> Fundamentação Legal:
+                    </h3>
+                    <p id="justification-text" class="text-slate-300 leading-relaxed text-lg italic"></p>
+                </div>
+                <button onclick="closeModal()" class="mt-6 w-full py-4 bg-slate-700 hover:bg-amber-600 hover:text-white rounded-xl font-bold transition-all uppercase tracking-widest border border-slate-600">
+                    Confirmar e Passar Vez <i class="fas fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dados dos títulos (60/40)
+        const executaveis = [
+            { t: "Sentença de juiz que deu dano moral pra quem perdeu o final da novela.", j: "Art. 515, I, do CPC. Toda sentença proferida no processo civil que reconheça o dever de pagar é título judicial." },
+            { t: "Acordos feitos na Defensoria Pública entre as partes.", j: "Art. 784, IV, do CPC. O instrumento de transação referendado pela Defensoria Pública é título extrajudicial." },
+            { t: "Cheque sem fundos emitido e assinado pelo devedor.", j: "Art. 784, I, do CPC. Títulos de crédito (como o cheque) são títulos extrajudiciais típicos." },
+            { t: "Escritura pública de confissão de dívida assinada pelo devedor.", j: "Art. 784, II, do CPC. A escritura pública assinada pelo devedor tem força executiva." },
+            { t: "Sentença estrangeira após ser homologada pelo STJ.", j: "Art. 515, V, do CPC. A sentença estrangeira homologada é título executivo judicial no Brasil." },
+            { t: "Crédito de condomínio previsto em convenção com ata de assembleia.", j: "Art. 784, X, do CPC. Contribuições de condomínio são títulos extrajudiciais." },
+            { t: "Nota Promissória vinculada a contrato de empréstimo.", j: "Art. 784, I, do CPC. A nota promissória é um título de crédito autônomo." },
+            { t: "Formal de Partilha decorrente de inventário judicial.", j: "Art. 515, IV, do CPC. O formal e a certidão de partilha são títulos judiciais." },
+            { t: "Acordo extrajudicial assinado pelo Ministério Público e partes.", j: "Art. 784, IV, do CPC. Transação referendada pelo MP é título extrajudicial." },
+            { t: "Contrato de aluguel de imóvel assinado por locador e locatário.", j: "Art. 784, VIII, do CPC. Crédito de aluguel documentalmente comprovado é título extrajudicial." },
+            { t: "Sentença Arbitral condenando empresa a pagar indenização.", j: "Art. 515, VII, do CPC. A sentença arbitral equivale à judicial para fins de execução." },
+            { t: "Certidão de Dívida Ativa (CDA) da União, Estados ou Municípios.", j: "Art. 784, IX, do CPC. A CDA da Fazenda Pública é título extrajudicial." },
+            { t: "Acordo de alimentos feito no CEJUSC e homologado.", j: "Art. 515, II, do CPC. A transação homologada judicialmente é título judicial." },
+            { t: "Carta de fiança bancária que garante um contrato.", j: "Art. 784, XII, do CPC. A lei atribui força executiva a garantias bancárias específicas." },
+            { t: "Duplicata de prestação de serviços com aceite do devedor.", j: "Art. 784, I, do CPC. Duplicatas aceitas são títulos de crédito executáveis." },
+            { t: "Acordo extrajudicial assinado por advogados de ambas as partes.", j: "Art. 784, IV, do CPC. Instrumento referendado por advogados dos transatores." },
+            { t: "Contrato de seguro de vida em caso de morte do segurado.", j: "Art. 784, VI, do CPC. O contrato de seguro de vida é título extrajudicial." },
+            { t: "Documento particular assinado pelo devedor e por 2 testemunhas.", j: "Art. 784, III, do CPC. Regra geral para transformar contratos em títulos executivos." },
+            { t: "Sentença penal condenatória transitada em julgado.", j: "Art. 515, VI, do CPC. Serve para execução civil de danos fixados no crime." },
+            { t: "Debênture emitida por sociedade anônima.", j: "Art. 784, V, do CPC. Debêntures são títulos extrajudiciais representativos de dívida." }
+            // ... (A lógica de preenchimento até 60 será mantida no loop de init)
+        ];
+
+        const naoExecutaveis = [
+            { t: "Parecer do Conselho Tutelar recomendando a guarda de menor.", j: "O parecer é ato opinativo administrativo. Não possui força de título executivo nos arts. 515 ou 784." },
+            { t: "Relatório médico atestando necessidade de cirurgia urgente.", j: "Não é título executivo. Exige processo de conhecimento prévio." },
+            { t: "Bilhete de loteria premiado mas não pago pela CEF.", j: "O bilhete não é título executivo. Deve-se ajuizar ação de cobrança/conhecimento." },
+            { t: "Ato administrativo de multa do PROCON antes da inscrição em dívida ativa.", j: "O auto de infração isolado não é o título; apenas a CDA é executável." },
+            { t: "Contrato particular assinado pelo devedor SEM as 2 testemunhas.", j: "Art. 784, III, do CPC. A assinatura de 2 testemunhas é requisito essencial." },
+            { t: "Mensagem de WhatsApp onde o devedor confessa dívida.", j: "Falta a forma prescrita em lei. É prova para ação monitoria, mas não é título direto." },
+            { t: "Estatuto social de uma empresa prevendo multa para sócio.", j: "Não consta no rol taxativo. Exige ação própria para apurar a infração." },
+            { t: "E-mail de cobrança detalhando a dívida.", j: "Ato unilateral do credor sem força executiva direta." },
+            { t: "Orçamento de oficina mecânica aprovado por telefone.", j: "Falta o suporte documental assinado exigido pelo Art. 784, III do CPC." },
+            { t: "Promessa verbal de pagamento feita na frente de 5 testemunhas.", j: "O título executivo deve ser documental. Prova verbal serve para o conhecimento." }
+        ];
+
+        // Completando os arrays para 60 e 40
+        while(executaveis.length < 60) {
+            executaveis.push({...executaveis[executaveis.length % 20], t: executaveis[executaveis.length % 20].t + " (Variante)"});
+        }
+        while(naoExecutaveis.length < 40) {
+            naoExecutaveis.push({...naoExecutaveis[naoExecutaveis.length % 10], t: naoExecutaveis[naoExecutaveis.length % 10].t + " (Variante)"});
+        }
+
+        let allScenarios = [];
+        executaveis.forEach(i => allScenarios.push({...i, a: true}));
+        naoExecutaveis.forEach(i => allScenarios.push({...i, a: false}));
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+        shuffle(allScenarios);
+
+        // Estado do Jogo
+        let teams = [];
+        let currentTeamIndex = 0;
+        let answeredCount = 0;
+        let currentScenario = null;
+        let answeredCases = new Set();
+
+        function setTeamCount(count) {
+            const container = document.getElementById('team-names-container');
+            container.innerHTML = '';
+            
+            // Highlight button
+            [2,3,4].forEach(c => {
+                const btn = document.getElementById(`btn-${c}-teams`);
+                btn.className = c === count 
+                    ? "py-2 bg-amber-500 text-slate-900 rounded-lg font-bold border-2 border-amber-300 transition-all"
+                    : "py-2 bg-slate-700 rounded-lg font-bold border-2 border-transparent hover:bg-slate-600 transition-all";
+            });
+
+            for (let i = 1; i <= count; i++) {
+                container.innerHTML += `
+                    <div>
+                        <input type="text" id="team-${i}-name" placeholder="Nome da Equipe ${i}" 
+                            class="w-full bg-slate-900 border-2 border-slate-700 rounded-lg p-3 text-white focus:border-amber-500 outline-none uppercase font-bold text-sm">
+                    </div>
+                `;
+            }
+            window.activeTeamCount = count;
+        }
+
+        function startGame() {
+            const count = window.activeTeamCount || 2;
+            teams = [];
+            for (let i = 1; i <= count; i++) {
+                const nameInput = document.getElementById(`team-${i}-name`).value.trim();
+                teams.push({
+                    name: nameInput || `Equipe ${i}`,
+                    correct: 0,
+                    wrong: 0,
+                    color: ['amber', 'blue', 'purple', 'emerald'][i-1]
+                });
+            }
+            
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('game-container').classList.remove('hidden');
+            
+            initScoreboard();
+            updateTurnUI();
+            initGrid();
+        }
+
+        function initScoreboard() {
+            const sb = document.getElementById('scoreboard');
+            sb.innerHTML = '';
+            teams.forEach((team, idx) => {
+                sb.innerHTML += `
+                    <div id="team-card-${idx}" class="bg-slate-800 p-3 rounded-xl border border-slate-700 min-w-[120px] transition-all">
+                        <div class="text-[10px] font-bold uppercase text-slate-500 mb-1">${team.name}</div>
+                        <div class="flex justify-between items-center gap-4">
+                            <div class="text-green-500 font-black text-xl" id="team-${idx}-correct">0</div>
+                            <div class="text-red-500 font-black text-xl" id="team-${idx}-wrong">0</div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function updateTurnUI() {
+            const current = teams[currentTeamIndex];
+            const display = document.getElementById('current-turn-name');
+            display.innerText = current.name;
+            
+            // Highlight current team card
+            teams.forEach((_, idx) => {
+                const card = document.getElementById(`team-card-${idx}`);
+                if (idx === currentTeamIndex) {
+                    card.classList.add('border-amber-500', 'ring-2', 'ring-amber-500/20', 'bg-slate-700');
+                } else {
+                    card.classList.remove('border-amber-500', 'ring-2', 'ring-amber-500/20', 'bg-slate-700');
+                }
+            });
+        }
+
+        function initGrid() {
+            const grid = document.getElementById('grid-container');
+            grid.innerHTML = '';
+            for (let i = 0; i < 100; i++) {
+                const div = document.createElement('div');
+                div.className = `case-card floating-case bg-slate-800 border border-slate-700 p-3 rounded-xl cursor-pointer text-center hover:border-amber-500 shadow-lg group relative overflow-hidden`;
+                div.id = `case-${i}`;
+                div.style.animationDelay = `${(Math.random() * 2)}s`;
+                div.innerHTML = `
+                    <i class="fas fa-briefcase text-2xl mb-1 text-amber-600"></i>
+                    <div class="font-black text-xs text-slate-400">${i + 1}</div>
+                `;
+                div.onclick = () => openCase(i);
+                grid.appendChild(div);
+            }
+        }
+
+        function openCase(index) {
+            if (answeredCases.has(index)) return;
+            
+            currentScenario = allScenarios[index];
+            document.getElementById('case-number').innerText = index + 1;
+            document.getElementById('scenario-text').innerText = currentScenario.t;
+            document.getElementById('modal-team-name').innerText = teams[currentTeamIndex].name;
+            
+            const modal = document.getElementById('modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            document.getElementById('options-container').classList.remove('hidden');
+            document.getElementById('justification-container').classList.add('hidden');
+            document.getElementById('status-badge').classList.add('hidden');
+        }
+
+        function handleAnswer(userChoice) {
+            const isCorrect = userChoice === currentScenario.a;
+            const team = teams[currentTeamIndex];
+            
+            document.getElementById('options-container').classList.add('hidden');
+            document.getElementById('justification-container').classList.remove('hidden');
+            
+            const badge = document.getElementById('status-badge');
+            badge.classList.remove('hidden');
+            
+            if (isCorrect) {
+                badge.innerText = "CERTA RESPOSTA!";
+                badge.className = "px-4 py-1 rounded-full text-xs font-black uppercase bg-green-500 text-white shadow-lg";
+                team.correct++;
+                document.getElementById(`team-${currentTeamIndex}-correct`).innerText = team.correct;
+            } else {
+                badge.innerText = "ERROU!";
+                badge.className = "px-4 py-1 rounded-full text-xs font-black uppercase bg-red-500 text-white shadow-lg";
+                team.wrong++;
+                document.getElementById(`team-${currentTeamIndex}-wrong`).innerText = team.wrong;
+            }
+
+            document.getElementById('justification-text').innerText = currentScenario.j;
+            
+            // Marcar maleta
+            const index = allScenarios.indexOf(currentScenario);
+            const caseElement = document.getElementById(`case-${index}`);
+            caseElement.classList.remove('floating-case');
+            caseElement.classList.add('disabled', isCorrect ? 'bg-green-900/40' : 'bg-red-900/40');
+            caseElement.style.borderColor = isCorrect ? '#22c55e' : '#ef4444';
+            caseElement.innerHTML = `<i class="fas ${isCorrect ? 'fa-check' : 'fa-times'} text-2xl ${isCorrect ? 'text-green-500' : 'text-red-500'}"></i><div class="text-[8px] mt-1">${team.name.split(' ')[0]}</div>`;
+            
+            answeredCases.add(index);
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.add('hidden');
+            document.getElementById('modal').classList.remove('flex');
+            
+            // Mudar turno
+            currentTeamIndex = (currentTeamIndex + 1) % teams.length;
+            updateTurnUI();
+            
+            if (answeredCases.size === 100) finishGame();
+        }
+
+        function finishGame() {
+            let winner = teams[0];
+            teams.forEach(t => { if(t.correct > winner.correct) winner = t; });
+            alert(`FIM DA COMPETIÇÃO!\n\nVencedor: ${winner.name}\nAcertos: ${winner.correct}`);
+        }
+
+        // Auto-select 2 teams initially
+        window.onload = () => setTeamCount(2);
+    </script>
+</body>
+</html>
